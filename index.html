@@ -1,0 +1,2102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PAFTS: Please Aim For Team Sake</title>
+  <meta name="description" content="A free browser aim trainer for tactical shooters. Flick, track and hold angles with your real in-game sensitivity.">
+  <meta property="og:title" content="PAFTS: Please Aim For Team Sake">
+  <meta property="og:description" content="Browser aim trainer. Six drills, your real sens. Your team is begging you.">
+  <meta name="theme-color" content="#07090c">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2307090c'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23c8ff2e' stroke-width='2.5'/%3E%3Cpath d='M16 2v8M16 22v8M2 16h8M22 16h8' stroke='%23c8ff2e' stroke-width='2.5'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body data-state="menu">
+  <canvas id="view"></canvas>
+  <canvas id="crosshair" aria-hidden="true"></canvas>
+  <svg id="hitmarker" viewBox="-20 -20 40 40" aria-hidden="true">
+    <path d="M-11,-11 L-5,-5 M11,-11 L5,-5 M-11,11 L-5,5 M11,11 L5,5"/>
+  </svg>
+  <div id="popups" aria-hidden="true"></div>
+  <div id="flash" aria-hidden="true"></div>
+  <div id="countdown" hidden></div>
+  <div id="fps" hidden></div>
+  <div id="toast" role="status"></div>
+
+  <div id="hud" aria-hidden="true">
+    <div class="hud-top">
+      <div class="hud-stat"><span class="k">SCORE</span><span id="hud-score" class="v">0</span></div>
+      <div class="hud-timer"><span id="hud-timer">0.0</span></div>
+      <div class="hud-stat"><span class="k">ACCURACY</span><span id="hud-acc" class="v">—</span></div>
+    </div>
+    <div id="hud-sub" class="hud-sub"></div>
+    <div class="hud-mode"><span id="hud-mode"></span><span>ESC pause · R restart</span></div>
+  </div>
+
+  <!-- Main menu -->
+  <section id="menu" class="screen">
+    <div class="menu-wrap">
+      <header class="brand">
+        <div>
+          <h1 class="logo">P<span class="a">A</span>FTS</h1>
+          <div class="tagline"><b>P</b>lease <b>A</b>im <b>F</b>or <b>T</b>eam <b>S</b>ake</div>
+        </div>
+        <div class="brand-side">
+          <div id="sens-chip" class="sens-chip"></div>
+          <button id="btn-settings" class="btn">Settings</button>
+        </div>
+      </header>
+      <p id="touch-note" class="touch-note" hidden>PAFTS needs a mouse. Open it on a desktop or laptop for the real thing.</p>
+      <div id="mode-grid" class="mode-grid"></div>
+      <p class="hint">
+        Click a drill to lock your mouse · <kbd>Esc</kbd> pause · <kbd>R</kbd> restart ·
+        Set your game sens in Settings so your muscle memory carries over.
+      </p>
+    </div>
+  </section>
+
+  <!-- Click-to-lock prompt -->
+  <section id="lockprompt" class="screen" hidden>
+    <div class="center-card">
+      <div class="big-title">CLICK TO START</div>
+      <p>Your mouse will be locked to the game. Press <kbd>Esc</kbd> at any time to pause.</p>
+    </div>
+  </section>
+
+  <!-- Pause -->
+  <section id="pause" class="screen" hidden>
+    <div class="center-card">
+      <div class="big-title">PAUSED</div>
+      <p>Your team is waiting. Patiently. For now.</p>
+      <div class="row">
+        <button id="btn-resume" class="btn primary">Resume</button>
+        <button id="btn-restart" class="btn">Restart <kbd>R</kbd></button>
+        <button id="btn-pause-settings" class="btn">Settings</button>
+        <button id="btn-quit" class="btn">Quit to menu</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Results -->
+  <section id="results" class="screen" hidden>
+    <div class="panel results">
+      <div id="res-mode" class="res-mode"></div>
+      <div id="res-score" class="res-score">0</div>
+      <div id="res-pb" class="res-pb" hidden>NEW PERSONAL BEST</div>
+      <div id="res-tier" class="res-tier"></div>
+      <div id="res-quip" class="res-quip"></div>
+      <div class="rating"><i id="res-rating"></i></div>
+      <div id="res-stats" class="res-stats"></div>
+      <div id="res-best" class="res-best"></div>
+      <div class="row">
+        <button id="btn-retry" class="btn primary">Retry <kbd>Enter</kbd></button>
+        <button id="btn-copy" class="btn">Copy result</button>
+        <button id="btn-menu" class="btn">Menu</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Settings -->
+  <section id="settings" class="screen" hidden>
+    <div class="panel">
+      <h2>Settings</h2>
+      <div class="settings-grid">
+        <div>
+          <fieldset>
+            <legend>Mouse</legend>
+            <div class="field"><label for="s-profile">Sens is from</label><select id="s-profile" data-key="profile"></select><span></span></div>
+            <div class="field"><label for="s-sens">Sensitivity</label><input id="s-sens" type="number" step="0.001" min="0.001" data-key="sens"><span></span></div>
+            <div class="field"><label for="s-dpi">Mouse DPI</label><input id="s-dpi" type="number" step="50" min="100" data-key="dpi"><span></span></div>
+            <div class="field"><label for="s-raw">Raw input</label><input id="s-raw" type="checkbox" data-key="rawInput"><span></span></div>
+            <div class="field"><label for="s-fov">Horizontal FOV</label><input id="s-fov" type="range" min="60" max="130" step="1" data-key="fov"><output data-out="fov"></output></div>
+            <div id="sens-readout" class="readout"></div>
+            <p class="note">
+              Sensitivity uses the same degrees-per-count as the game you pick, so your in-game number feels the same here.
+              Raw input (Chrome, Edge) reads the mouse directly. Without it, keep Windows pointer speed at 6/11 with
+              "Enhance pointer precision" off. 103° matches the usual tactical-shooter FOV.
+            </p>
+          </fieldset>
+          <fieldset>
+            <legend>Game</legend>
+            <div class="field"><label for="s-tc">Target color</label><input id="s-tc" type="color" data-key="targetColor"><span></span></div>
+            <div class="field"><label for="s-vol">Volume</label><input id="s-vol" type="range" min="0" max="1" step="0.05" data-key="volume"><output data-out="volume"></output></div>
+            <div class="field"><label for="s-fps">Show FPS</label><input id="s-fps" type="checkbox" data-key="showFps"><span></span></div>
+            <div class="field">
+              <label for="s-quality">Graphics</label>
+              <select id="s-quality" data-key="quality">
+                <option value="performance">Performance (max FPS)</option>
+                <option value="balanced">Balanced</option>
+                <option value="high">High (sharpest)</option>
+              </select>
+              <span></span>
+            </div>
+            <p id="gpu-note" class="note"></p>
+          </fieldset>
+        </div>
+        <div>
+          <fieldset>
+            <legend>Crosshair</legend>
+            <div class="xh-preview"><canvas id="xh-preview"></canvas></div>
+            <div class="field"><label for="c-color">Color</label><input id="c-color" type="color" data-key="ch.color"><span></span></div>
+            <div class="field"><label for="c-lines">Inner lines</label><input id="c-lines" type="checkbox" data-key="ch.lines"><span></span></div>
+            <div class="field"><label for="c-len">Line length</label><input id="c-len" type="range" min="0" max="20" step="1" data-key="ch.length"><output data-out="ch.length"></output></div>
+            <div class="field"><label for="c-thk">Thickness</label><input id="c-thk" type="range" min="1" max="8" step="1" data-key="ch.thickness"><output data-out="ch.thickness"></output></div>
+            <div class="field"><label for="c-gap">Gap</label><input id="c-gap" type="range" min="0" max="20" step="1" data-key="ch.gap"><output data-out="ch.gap"></output></div>
+            <div class="field"><label for="c-op">Opacity</label><input id="c-op" type="range" min="0.1" max="1" step="0.05" data-key="ch.opacity"><output data-out="ch.opacity"></output></div>
+            <div class="field"><label for="c-dot">Center dot</label><input id="c-dot" type="checkbox" data-key="ch.dot"><span></span></div>
+            <div class="field"><label for="c-dots">Dot size</label><input id="c-dots" type="range" min="1" max="8" step="1" data-key="ch.dotSize"><output data-out="ch.dotSize"></output></div>
+            <div class="field"><label for="c-out">Outline</label><input id="c-out" type="checkbox" data-key="ch.outline"><span></span></div>
+            <div class="field"><label for="c-outop">Outline opacity</label><input id="c-outop" type="range" min="0" max="1" step="0.05" data-key="ch.outlineOpacity"><output data-out="ch.outlineOpacity"></output></div>
+          </fieldset>
+        </div>
+      </div>
+      <div class="panel-actions">
+        <button id="btn-reset" class="btn">Reset to defaults</button>
+        <button id="btn-settings-done" class="btn primary">Done</button>
+      </div>
+    </div>
+  </section>
+
+  <noscript><div class="noscript">PAFTS needs JavaScript and WebGL to run.</div></noscript>
+  <script type="module">
+    import * as THREE from 'three';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+    // ===== settings.js =====
+    // Settings: defaults, persistence, sensitivity maths and crosshair drawing.
+
+    // Degrees of view rotation per mouse count at sensitivity 1.0.
+    // Using the same yaw as the game you play means the same sens feels identical.
+    const PROFILES = {
+      valorant: { label: 'Valorant', short: 'VAL', yaw: 0.07 },
+      cs2: { label: 'CS2 / Apex Legends', short: 'CS2', yaw: 0.022 },
+      overwatch: { label: 'Overwatch 2', short: 'OW2', yaw: 0.0066 },
+      custom: { label: 'Raw (degrees per count)', short: 'DEG', yaw: 1 },
+    };
+
+    const DEFAULTS = {
+      profile: 'valorant',
+      sens: 0.35,
+      dpi: 800,
+      rawInput: true,
+      fov: 103,
+      targetColor: '#ffc93d',
+      volume: 0.6,
+      showFps: true,
+      quality: 'balanced',
+      ch: {
+        color: '#3dffb0',
+        lines: true,
+        length: 5,
+        thickness: 2,
+        gap: 3,
+        opacity: 1,
+        dot: false,
+        dotSize: 2,
+        outline: true,
+        outlineOpacity: 0.6,
+      },
+    };
+
+    const KEY = 'pafts.settings.v1';
+
+    function loadSettings() {
+      const base = structuredClone(DEFAULTS);
+      try {
+        const raw = JSON.parse(localStorage.getItem(KEY) || '{}');
+        const merged = { ...base, ...raw, ch: { ...base.ch, ...(raw.ch || {}) } };
+        if (!PROFILES[merged.profile]) merged.profile = base.profile;
+        return merged;
+      } catch {
+        return base;
+      }
+    }
+
+    function saveSettings(s) {
+      try {
+        localStorage.setItem(KEY, JSON.stringify(s));
+      } catch {
+        /* storage may be blocked; settings still work for this visit */
+      }
+    }
+
+    const degPerCount = (s) => (PROFILES[s.profile] || PROFILES.valorant).yaw * s.sens;
+    const cmPer360 = (s) => (360 / degPerCount(s) / s.dpi) * 2.54;
+
+    // Draws the crosshair pixel-snapped in device pixels. Returns nothing; stores the
+    // centre (device px) on canvas.dataset.mid so the caller can align it to screen centre.
+    function drawCrosshair(canvas, ch, cssSize = 96) {
+      const dpr = window.devicePixelRatio || 1;
+      const W = Math.round(cssSize * dpr);
+      canvas.width = W;
+      canvas.height = W;
+      canvas.style.width = `${W / dpr}px`;
+      canvas.style.height = `${W / dpr}px`;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, W, W);
+
+      const px = (v) => Math.max(1, Math.round(v * dpr));
+      const t = px(ch.thickness);
+      const L = Math.round(ch.length * dpr);
+      const gap = Math.round(ch.gap * dpr);
+      const o = px(1);
+      const c = Math.floor(W / 2);
+      const cs = c - Math.floor(t / 2); // centre box start
+      const ce = cs + t; // centre box end
+
+      const rects = [];
+      if (ch.lines && L > 0) {
+        rects.push([cs, cs - gap - L, t, L]); // top
+        rects.push([cs, ce + gap, t, L]); // bottom
+        rects.push([cs - gap - L, cs, L, t]); // left
+        rects.push([ce + gap, cs, L, t]); // right
+      }
+      if (ch.dot) {
+        const d = px(ch.dotSize);
+        const ds = c - Math.floor(d / 2);
+        rects.push([ds, ds, d, d]);
+      }
+
+      if (ch.outline && ch.outlineOpacity > 0) {
+        ctx.fillStyle = `rgba(0,0,0,${ch.outlineOpacity})`;
+        for (const [x, y, w, h] of rects) ctx.fillRect(x - o, y - o, w + 2 * o, h + 2 * o);
+      }
+      ctx.globalAlpha = ch.opacity;
+      ctx.fillStyle = ch.color;
+      for (const [x, y, w, h] of rects) ctx.fillRect(x, y, w, h);
+      ctx.globalAlpha = 1;
+
+      canvas.dataset.mid = String(cs + t / 2);
+    }
+
+    // ===== audio.js =====
+    // All sounds are synthesised with Web Audio, so there are no files to host.
+
+    class Sfx {
+      constructor() {
+        this.ctx = null;
+        this.vol = 0.6;
+      }
+
+      unlock() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          this.ctx = new AC();
+          this.master = this.ctx.createGain();
+          this.master.gain.value = this.vol;
+          this.master.connect(this.ctx.destination);
+          const len = Math.floor(this.ctx.sampleRate * 0.5);
+          this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+          const d = this.noise.getChannelData(0);
+          for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+        }
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+      }
+
+      setVolume(v) {
+        this.vol = v;
+        if (this.master) this.master.gain.value = v;
+      }
+
+      _env(t, peak, dur) {
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(peak, t + 0.004);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        g.connect(this.master);
+        return g;
+      }
+
+      tone(freq, dur, { type = 'sine', gain = 0.3, to = null, delay = 0 } = {}) {
+        if (!this.ctx || this.vol <= 0) return;
+        const t = this.ctx.currentTime + delay;
+        const o = this.ctx.createOscillator();
+        o.type = type;
+        o.frequency.setValueAtTime(freq, t);
+        if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+        o.connect(this._env(t, gain, dur));
+        o.start(t);
+        o.stop(t + dur + 0.02);
+      }
+
+      noiseBurst(dur, { gain = 0.3, freq = 2000, type = 'lowpass', delay = 0 } = {}) {
+        if (!this.ctx || this.vol <= 0) return;
+        const t = this.ctx.currentTime + delay;
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noise;
+        const f = this.ctx.createBiquadFilter();
+        f.type = type;
+        f.frequency.value = freq;
+        src.connect(f).connect(this._env(t, gain, dur));
+        src.start(t, Math.random() * 0.3);
+        src.stop(t + dur + 0.02);
+      }
+
+      shot() {
+        this.noiseBurst(0.09, { gain: 0.32, freq: 3400 });
+        this.tone(160, 0.09, { gain: 0.4, to: 45 });
+      }
+      hit(head = false) {
+        this.tone(head ? 2300 : 1650, 0.05, { type: 'triangle', gain: 0.2 });
+      }
+      pop() {
+        this.tone(1200, 0.07, { type: 'triangle', gain: 0.2, to: 1900 });
+      }
+      kill() {
+        this.tone(880, 0.13, { type: 'triangle', gain: 0.22, to: 1320 });
+      }
+      head() {
+        this.tone(2400, 0.3, { gain: 0.18 });
+        this.tone(3600, 0.22, { gain: 0.08 });
+        this.tone(1250, 0.08, { type: 'triangle', gain: 0.14 });
+      }
+      tick(on, head) {
+        if (on) this.tone(head ? 2600 : 1900, 0.03, { type: 'triangle', gain: 0.1 });
+        else this.noiseBurst(0.025, { gain: 0.07, freq: 4200 });
+      }
+      beep(go) {
+        this.tone(go ? 1180 : 720, go ? 0.25 : 0.12, { type: 'square', gain: 0.07 });
+      }
+      hurt() {
+        this.tone(220, 0.35, { type: 'sawtooth', gain: 0.16, to: 55 });
+        this.noiseBurst(0.22, { gain: 0.3, freq: 900 });
+      }
+      ui() {
+        this.tone(560, 0.04, { type: 'triangle', gain: 0.08 });
+      }
+    }
+
+    // ===== world.js =====
+    // The practice range: floor, walls, signage, a target board and peek cover.
+
+
+    function makeTexture(renderer, w, h, draw, rx = 1, ry = 1) {
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      draw(c.getContext('2d'), w, h);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(rx, ry);
+      tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      return tex;
+    }
+
+    function grain(ctx, w, h, amount) {
+      const img = ctx.getImageData(0, 0, w, h);
+      const d = img.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const n = (Math.random() - 0.5) * amount;
+        d[i] += n;
+        d[i + 1] += n;
+        d[i + 2] += n;
+      }
+      ctx.putImageData(img, 0, 0);
+    }
+
+    function line(ctx, x1, y1, x2, y2) {
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+    }
+
+    function textTexture(renderer, w, h, draw) {
+      const tex = makeTexture(renderer, w, h, draw);
+      tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+      // Redraw once the web font is ready so the signage uses it.
+      if (document.fonts?.load) {
+        document.fonts.load('700 64px "Chakra Petch"').then(() => {
+          const ctx = tex.image.getContext('2d');
+          ctx.clearRect(0, 0, w, h);
+          draw(ctx, w, h);
+          tex.needsUpdate = true;
+        }).catch(() => {});
+      }
+      return tex;
+    }
+
+    const ACCENT = '#c8ff2e';
+
+    function buildWorld(scene, renderer) {
+      const BG = 0x0a0c10;
+      scene.background = new THREE.Color(BG);
+      scene.fog = new THREE.Fog(BG, 30, 80);
+
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      scene.environmentIntensity = 0.3;
+      pmrem.dispose();
+
+      scene.add(new THREE.HemisphereLight(0xd6e4ff, 0x3a404c, 2.6));
+      const key = new THREE.DirectionalLight(0xffffff, 1.8);
+      key.position.set(6, 14, 8);
+      scene.add(key);
+      const rim = new THREE.DirectionalLight(0x8fb8ff, 0.6);
+      rim.position.set(-10, 6, -20);
+      scene.add(rim);
+
+      const solids = [];
+
+      // Floor: 4 m tiles with 1 m subdivisions.
+      const floorTex = makeTexture(renderer, 512, 512, (ctx, w, h) => {
+        ctx.fillStyle = '#1a1e25';
+        ctx.fillRect(0, 0, w, h);
+        grain(ctx, w, h, 10);
+        ctx.strokeStyle = 'rgba(255,255,255,0.045)';
+        ctx.lineWidth = 2;
+        for (let i = 1; i < 4; i++) {
+          const p = (i * w) / 4;
+          line(ctx, p, 0, p, h);
+          line(ctx, 0, p, w, p);
+        }
+        ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(0, 0, w, h);
+      }, 12.5, 12.5);
+      const floor = new THREE.Mesh(
+        new THREE.PlaneGeometry(50, 50).rotateX(-Math.PI / 2),
+        new THREE.MeshLambertMaterial({ map: floorTex }),
+      );
+      floor.position.set(0, 0, -12);
+      scene.add(floor);
+      solids.push(floor);
+
+      // Walls: 2 m concrete panels.
+      const wallTex = makeTexture(renderer, 512, 512, (ctx, w, h) => {
+        ctx.fillStyle = '#262b34';
+        ctx.fillRect(0, 0, w, h);
+        grain(ctx, w, h, 14);
+        for (const p of [0, w / 2]) {
+          ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+          ctx.lineWidth = 6;
+          line(ctx, p, 0, p, h);
+          line(ctx, 0, p, w, p);
+          ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+          ctx.lineWidth = 2;
+          line(ctx, p + 4, 0, p + 4, h);
+          line(ctx, 0, p + 4, w, p + 4);
+        }
+        ctx.fillStyle = 'rgba(0,0,0,0.35)';
+        for (const x of [24, w / 2 - 24, w / 2 + 24, w - 24]) {
+          for (const y of [24, h / 2 - 24, h / 2 + 24, h - 24]) {
+            ctx.beginPath();
+            ctx.arc(x, y, 4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      });
+      const wall = (w, h, x, y, z, ry) => {
+        const tex = wallTex.clone();
+        tex.repeat.set(w / 4, h / 4);
+        tex.needsUpdate = true;
+        const m = new THREE.Mesh(
+          new THREE.PlaneGeometry(w, h),
+          new THREE.MeshLambertMaterial({ map: tex }),
+        );
+        m.position.set(x, y, z);
+        m.rotation.y = ry;
+        scene.add(m);
+        solids.push(m);
+        return m;
+      };
+      wall(44, 12, 0, 6, -36, 0);
+      wall(46, 12, -22, 6, -13, Math.PI / 2);
+      wall(46, 12, 22, 6, -13, -Math.PI / 2);
+      wall(44, 12, 0, 6, 10, Math.PI);
+
+      const ceiling = new THREE.Mesh(
+        new THREE.PlaneGeometry(44, 46).rotateX(Math.PI / 2),
+        new THREE.MeshLambertMaterial({ color: 0x0d1015 }),
+      );
+      ceiling.position.set(0, 12, -13);
+      scene.add(ceiling);
+
+      const pillarMat = new THREE.MeshLambertMaterial({ color: 0x1e222a });
+      for (const z of [-30, -18, -6, 6]) {
+        for (const x of [-21.5, 21.5]) {
+          const p = new THREE.Mesh(new THREE.BoxGeometry(1, 12, 1), pillarMat);
+          p.position.set(x, 6, z);
+          scene.add(p);
+        }
+      }
+
+      // Light strips and accent trims.
+      const stripMat = new THREE.MeshBasicMaterial({ color: 0x7d8799 });
+      for (const x of [-16, -8, 0, 8, 16]) {
+        const s = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.06, 44), stripMat);
+        s.position.set(x, 11.95, -13);
+        scene.add(s);
+      }
+      const accentMat = new THREE.MeshBasicMaterial({ color: ACCENT });
+      const trimBack = new THREE.Mesh(new THREE.BoxGeometry(44, 0.1, 0.05), accentMat);
+      trimBack.position.set(0, 0.05, -35.97);
+      scene.add(trimBack);
+      for (const x of [-21.97, 21.97]) {
+        const t = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.1, 46), accentMat);
+        t.position.set(x, 0.05, -13);
+        scene.add(t);
+      }
+
+      // Back wall sign.
+      const signTex = textTexture(renderer, 2048, 256, (ctx, w, h) => {
+        ctx.fillStyle = ACCENT;
+        ctx.globalAlpha = 0.85;
+        ctx.font = '700 150px "Chakra Petch", "Bahnschrift", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('PLEASE AIM FOR TEAM SAKE', w / 2, h / 2 + 6);
+      });
+      const sign = new THREE.Mesh(
+        new THREE.PlaneGeometry(24, 3),
+        new THREE.MeshBasicMaterial({ map: signTex, transparent: true, fog: true }),
+      );
+      sign.position.set(0, 8.6, -35.95);
+      scene.add(sign);
+
+      // Distance markers on the floor.
+      const markMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff, transparent: true, opacity: 0.16,
+        polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+      });
+      for (const d of [10, 20, 30]) {
+        const strip = new THREE.Mesh(new THREE.PlaneGeometry(43, 0.06).rotateX(-Math.PI / 2), markMat);
+        strip.position.set(0, 0.002, -d);
+        scene.add(strip);
+        const labelTex = textTexture(renderer, 256, 128, (ctx, w, h) => {
+          ctx.fillStyle = 'rgba(255,255,255,0.5)';
+          ctx.font = '700 84px "Chakra Petch", "Bahnschrift", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`${d}M`, w / 2, h / 2 + 4);
+        });
+        const label = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.6, 0.8).rotateX(-Math.PI / 2),
+          new THREE.MeshBasicMaterial({
+            map: labelTex, transparent: true, depthWrite: false,
+            polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+          }),
+        );
+        label.position.set(9, 0.003, -d + 0.6);
+        scene.add(label);
+      }
+
+      // Target board for the orb drills.
+      const boardTex = makeTexture(renderer, 256, 256, (ctx, w, h) => {
+        ctx.fillStyle = '#13161c';
+        ctx.fillRect(0, 0, w, h);
+        grain(ctx, w, h, 6);
+        ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(1, 1, w - 2, h - 2);
+        ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+        line(ctx, w / 2 - 8, h / 2, w / 2 + 8, h / 2);
+        line(ctx, w / 2, h / 2 - 8, w / 2, h / 2 + 8);
+      }, 18, 7);
+      const board = new THREE.Group();
+      const boardMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(18, 7, 0.2),
+        new THREE.MeshLambertMaterial({ map: boardTex }),
+      );
+      board.add(boardMesh);
+      const boardTrim = new THREE.Mesh(new THREE.BoxGeometry(18.2, 0.08, 0.26), accentMat);
+      boardTrim.position.y = 3.54;
+      board.add(boardTrim);
+      board.position.set(0, 3.5, -10.2);
+      scene.add(board);
+
+      // Cover boxes for the peek drill.
+      const coverTex = makeTexture(renderer, 256, 256, (ctx, w, h) => {
+        ctx.fillStyle = '#2f343d';
+        ctx.fillRect(0, 0, w, h);
+        grain(ctx, w, h, 12);
+        ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+        ctx.lineWidth = 12;
+        ctx.strokeRect(0, 0, w, h);
+        ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+        ctx.lineWidth = 8;
+        line(ctx, 12, 12, w - 12, h - 12);
+        line(ctx, w - 12, 12, 12, h - 12);
+      });
+      const covers = new THREE.Group();
+      const coverMeshes = [];
+      const coverMat = new THREE.MeshLambertMaterial({ map: coverTex });
+      for (const x of [-4, 4]) {
+        const box = new THREE.Mesh(new THREE.BoxGeometry(3, 2.4, 1), coverMat);
+        box.position.set(x, 1.2, -14);
+        covers.add(box);
+        coverMeshes.push(box);
+        const trim = new THREE.Mesh(new THREE.BoxGeometry(3.02, 0.06, 1.02), accentMat);
+        trim.position.set(x, 2.41, -14);
+        covers.add(trim);
+      }
+      scene.add(covers);
+
+      return {
+        setLayout(name) {
+          board.visible = name === 'board';
+          covers.visible = name === 'cover';
+        },
+        // Raycasting ignores visibility, so only hand back what is shown.
+        getSolids() {
+          const list = solids.slice();
+          if (board.visible) list.push(boardMesh);
+          if (covers.visible) list.push(...coverMeshes);
+          return list;
+        },
+      };
+    }
+
+    // ===== targets.js =====
+    // Targets (orbs and humanoid bots) plus hit particles and bullet marks.
+
+    const orbGeo = new THREE.SphereGeometry(1, 32, 20);
+    const easeOut = (x) => 1 - (1 - x) * (1 - x);
+
+    class Orb {
+      constructor(radius, material) {
+        this.kind = 'orb';
+        this.radius = radius;
+        this.alive = true;
+        this.grow = 0;
+        this.root = new THREE.Mesh(orbGeo, material);
+        this.root.scale.setScalar(radius * 0.5);
+        this.root.userData.target = this;
+        this.root.userData.part = 'orb';
+      }
+
+      update(dt) {
+        if (this.grow < 1) {
+          this.grow = Math.min(1, this.grow + dt / 0.08);
+          this.root.scale.setScalar(this.radius * (0.5 + 0.5 * easeOut(this.grow)));
+        }
+        return false;
+      }
+    }
+
+    // Bot proportions: feet at y = 0, head centre at 1.70 m (the player's eye height),
+    // so good crosshair placement means keeping the reticle at head level.
+    const BOT = {
+      leg: new THREE.CapsuleGeometry(0.1, 0.64, 4, 10),
+      torso: new THREE.CapsuleGeometry(0.2, 0.26, 6, 16),
+      arm: new THREE.CapsuleGeometry(0.065, 0.5, 4, 8),
+      neck: new THREE.CylinderGeometry(0.06, 0.075, 0.14, 12),
+      head: new THREE.SphereGeometry(0.14, 24, 16),
+      visor: new THREE.BoxGeometry(0.19, 0.05, 0.06),
+      badge: new THREE.BoxGeometry(0.14, 0.035, 0.03),
+    };
+
+    const BOT_HP = 150;
+    const DAMAGE = { head: 150, body: 40, legs: 30 };
+
+    class Bot {
+      constructor(trimMat) {
+        this.kind = 'bot';
+        this.hp = BOT_HP;
+        this.alive = true;
+        this.flashT = 0;
+        this.flashK = 1;
+        this.dieT = 0;
+        this.bodyMat = new THREE.MeshStandardMaterial({ color: 0x566070, roughness: 0.55, metalness: 0.2 });
+        this.headMat = new THREE.MeshStandardMaterial({ color: 0x7a8496, roughness: 0.4, metalness: 0.25 });
+
+        const g = (this.root = new THREE.Group());
+        g.rotation.order = 'YXZ';
+        g.userData.target = this;
+        const add = (geo, mat, part, x, y, z, s = [1, 1, 1], rz = 0) => {
+          const m = new THREE.Mesh(geo, mat);
+          m.position.set(x, y, z);
+          m.scale.set(...s);
+          m.rotation.z = rz;
+          m.userData.part = part;
+          g.add(m);
+        };
+        add(BOT.leg, this.bodyMat, 'legs', -0.11, 0.42, 0);
+        add(BOT.leg, this.bodyMat, 'legs', 0.11, 0.42, 0);
+        add(BOT.torso, this.bodyMat, 'body', 0, 1.13, 0, [1.3, 1, 0.8]);
+        add(BOT.arm, this.bodyMat, 'body', -0.335, 1.1, 0, [1, 1, 1], -0.06);
+        add(BOT.arm, this.bodyMat, 'body', 0.335, 1.1, 0, [1, 1, 1], 0.06);
+        add(BOT.neck, this.bodyMat, 'body', 0, 1.5, 0);
+        add(BOT.head, this.headMat, 'head', 0, 1.7, 0);
+        add(BOT.visor, trimMat, 'head', 0, 1.72, 0.12);
+        add(BOT.badge, trimMat, 'body', 0, 1.27, 0.17);
+      }
+
+      damage(part) {
+        const dmg = DAMAGE[part] ?? DAMAGE.body;
+        this.hp -= dmg;
+        this.flash(1);
+        if (this.hp <= 0) this.alive = false;
+        return dmg;
+      }
+
+      flash(k = 1) {
+        this.flashT = 0.08;
+        this.flashK = k;
+      }
+
+      faceOrigin() {
+        const p = this.root.position;
+        this.root.rotation.y = Math.atan2(-p.x, -p.z);
+      }
+
+      die() {
+        this.alive = false;
+        this.dieT = 1e-4;
+      }
+
+      // Returns true once the death animation has finished.
+      update(dt) {
+        if (this.flashT > 0) {
+          this.flashT = Math.max(0, this.flashT - dt);
+          const e = (this.flashT / 0.08) * 0.7 * this.flashK;
+          this.bodyMat.emissive.setScalar(e);
+          this.headMat.emissive.setScalar(e);
+        }
+        if (this.dieT > 0) {
+          this.dieT += dt;
+          const fall = Math.min(1, this.dieT / 0.4);
+          this.root.rotation.x = -1.45 * fall * fall;
+          const sink = Math.max(0, (this.dieT - 0.45) / 0.3);
+          this.root.position.y = -0.4 * sink;
+          return sink >= 1;
+        }
+        return false;
+      }
+
+      dispose() {
+        this.bodyMat.dispose();
+        this.headMat.dispose();
+      }
+    }
+
+    const partGeo = new THREE.BoxGeometry(0.05, 0.05, 0.05);
+    const decalGeo = new THREE.CircleGeometry(0.035, 12);
+
+    class Effects {
+      constructor(scene) {
+        this.live = [];
+        this.free = [];
+        this.mats = new Map();
+        for (let i = 0; i < 260; i++) {
+          const mesh = new THREE.Mesh(partGeo);
+          mesh.visible = false;
+          scene.add(mesh);
+          this.free.push({ mesh, v: new THREE.Vector3(), life: 0, max: 1 });
+        }
+        this.decals = [];
+        this.decalIdx = 0;
+        for (let i = 0; i < 48; i++) {
+          const mat = new THREE.MeshBasicMaterial({
+            color: 0x050608, transparent: true, opacity: 0.85, depthWrite: false,
+            polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+          });
+          const mesh = new THREE.Mesh(decalGeo, mat);
+          mesh.visible = false;
+          scene.add(mesh);
+          this.decals.push({ mesh, life: 0 });
+        }
+        this._tmp = new THREE.Vector3();
+      }
+
+      mat(color) {
+        if (!this.mats.has(color)) this.mats.set(color, new THREE.MeshBasicMaterial({ color }));
+        return this.mats.get(color);
+      }
+
+      burst(pos, color, count = 16, speed = 3.5) {
+        const mat = this.mat(color);
+        for (let i = 0; i < count; i++) {
+          const p = this.free.pop();
+          if (!p) return;
+          p.mesh.material = mat;
+          p.mesh.position.copy(pos);
+          p.v.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5)
+            .normalize()
+            .multiplyScalar(speed * (0.4 + Math.random()));
+          p.v.y += 1.5;
+          p.max = p.life = 0.3 + Math.random() * 0.35;
+          p.mesh.scale.setScalar(1);
+          p.mesh.visible = true;
+          this.live.push(p);
+        }
+      }
+
+      impact(point, normal) {
+        const d = this.decals[this.decalIdx++ % this.decals.length];
+        d.mesh.position.copy(point).addScaledVector(normal, 0.004);
+        d.mesh.lookAt(this._tmp.copy(point).add(normal));
+        d.mesh.material.opacity = 0.85;
+        d.mesh.visible = true;
+        d.life = 5;
+        this.burst(this._tmp.copy(point).addScaledVector(normal, 0.05), '#8a93a3', 5, 2);
+      }
+
+      update(dt) {
+        for (let i = this.live.length - 1; i >= 0; i--) {
+          const p = this.live[i];
+          p.life -= dt;
+          if (p.life <= 0) {
+            p.mesh.visible = false;
+            this.free.push(p);
+            this.live[i] = this.live[this.live.length - 1];
+            this.live.pop();
+            continue;
+          }
+          p.v.y -= 9 * dt;
+          p.mesh.position.addScaledVector(p.v, dt);
+          p.mesh.scale.setScalar(p.life / p.max);
+        }
+        for (const d of this.decals) {
+          if (d.life <= 0) continue;
+          d.life -= dt;
+          if (d.life <= 0) d.mesh.visible = false;
+          else if (d.life < 1) d.mesh.material.opacity = 0.85 * d.life;
+        }
+      }
+    }
+
+    // ===== modes.js =====
+    // The drills. Each mode spawns its own targets through the `game` API and scores itself.
+
+    const V = (x, y, z) => new THREE.Vector3(x, y, z);
+    const rand = (a, b) => a + Math.random() * (b - a);
+    const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+    const clamp01 = (x) => Math.max(0, Math.min(1, Number.isFinite(x) ? x : 0));
+    const avg = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : NaN);
+    const fmtMs = (s) => (Number.isFinite(s) ? `${Math.round(s * 1000)} ms` : '—');
+    const fmtPct = (x) => (Number.isFinite(x) ? `${(x * 100).toFixed(1)}%` : '—');
+
+    const TIERS = [
+      { min: 0.0, name: 'BOT FOOD', quip: 'Please. Aim. For. Team. Sake.' },
+      { min: 0.2, name: 'SPRAY & PRAY', quip: 'Your team has muted you. Out of kindness.' },
+      { min: 0.4, name: 'ENTRY FRAGGER', quip: 'First in, first dead, but you made space.' },
+      { min: 0.55, name: 'RELIABLE', quip: 'Team says "not bad". From them, that is a compliment.' },
+      { min: 0.7, name: 'CLUTCH MINISTER', quip: 'That 1v3 was real. Nobody saw it, but it was real.' },
+      { min: 0.85, name: 'TEAM SAKE: SAVED', quip: 'The team can finally stop typing "aim pls".' },
+    ];
+
+    function tierFor(rating) {
+      let idx = 0;
+      TIERS.forEach((t, i) => { if (rating >= t.min) idx = i; });
+      return { ...TIERS[idx], index: idx };
+    }
+
+    class Mode {
+      static info = {};
+      layout = 'board';
+      continuous = false;
+
+      constructor(game) {
+        this.g = game;
+        this.info = this.constructor.info;
+      }
+
+      start() {}
+      update() {}
+      onHit() {}
+      onMiss() {}
+
+      accuracy() {
+        const s = this.g.stats;
+        return s.shots ? s.hits / s.shots : NaN;
+      }
+      isOver(t) { return t >= this.info.duration; }
+      timerText(t) { return Math.max(0, this.info.duration - t).toFixed(1); }
+      subText() {
+        const s = this.g.stats;
+        return s.streak >= 3 ? `${s.streak} STREAK` : '';
+      }
+      rate() {
+        return clamp01(0.75 * clamp01(this.g.stats.score / this.info.ref) + 0.25 * clamp01(this.accuracy()));
+      }
+      summary() {
+        const s = this.g.stats;
+        const mins = this.info.duration / 60;
+        return [
+          ['Accuracy', fmtPct(this.accuracy())],
+          ['Hits', `${s.hits}`],
+          ['Misses', `${s.misses}`],
+          ['Kills / min', (s.kills / mins).toFixed(1)],
+          ['Avg time / kill', fmtMs(avg(s.times))],
+          ['Best streak', `${s.bestStreak}`],
+        ];
+      }
+      shareLine() { return `${fmtPct(this.accuracy())} accuracy`; }
+    }
+
+    // --- Flick: 3 of 9 cells lit at once -------------------------------------------
+    class GridMode extends Mode {
+      static info = {
+        id: 'grid', name: 'Team Grid', tag: 'FLICK', duration: 60, ref: 22000,
+        desc: 'Three targets on a 3×3 wall. Clear them fast and keep your streak alive.',
+      };
+
+      start() {
+        this.cells = [];
+        for (let r = 0; r < 3; r++) {
+          for (let c = 0; c < 3; c++) this.cells.push(V((c - 1) * 2.0, 2.6 + (r - 1) * 2.0, -9.6));
+        }
+        this.used = new Set();
+        this.last = this.g.time();
+        for (let i = 0; i < 3; i++) this.spawn(-1);
+      }
+
+      spawn(not) {
+        const free = [...this.cells.keys()].filter((i) => !this.used.has(i) && i !== not);
+        const i = pick(free);
+        this.used.add(i);
+        this.g.addOrb(this.cells[i], 0.42).cell = i;
+      }
+
+      onHit(t) {
+        const g = this.g;
+        const now = g.time();
+        this.used.delete(t.cell);
+        g.kill(t);
+        g.stats.times.push(now - this.last);
+        this.last = now;
+        g.addScore(100 + Math.min(g.stats.streak, 20) * 5);
+        this.spawn(t.cell);
+      }
+    }
+
+    // --- Precision: one tiny target at a time ---------------------------------------
+    class MicroMode extends Mode {
+      static info = {
+        id: 'micro', name: 'Pixel Peek', tag: 'PRECISION', duration: 60, ref: 13000,
+        desc: 'One tiny target at a time. Faster kills score more. Slow is smooth, smooth is fast.',
+      };
+
+      start() {
+        this.prev = V(0, 2.6, -9.8);
+        this.spawn();
+      }
+
+      spawn() {
+        let p;
+        do p = V(rand(-5.5, 5.5), rand(0.8, 5.4), -9.8);
+        while (p.distanceTo(this.prev) < 1.6);
+        this.prev = p;
+        this.g.addOrb(p, 0.13).born = this.g.time();
+      }
+
+      onHit(t) {
+        const g = this.g;
+        const dt = g.time() - t.born;
+        g.stats.times.push(dt);
+        g.kill(t);
+        g.addScore(100 + Math.max(0, 1.5 - dt) * 100);
+        this.spawn();
+      }
+    }
+
+    // --- Flick and reset: centre, out, centre, out ----------------------------------
+    class SpiderMode extends Mode {
+      static info = {
+        id: 'spider', name: 'Reset & Flick', tag: 'FLICK', duration: 60, ref: 17000,
+        desc: 'Centre target, then a wide flick, then back to centre. Builds fast first-shot flicks.',
+      };
+
+      start() {
+        this.center = V(0, 2.6, -9.6);
+        this.atCenter = true;
+        this.flicks = [];
+        this.spawnAt(this.center);
+      }
+
+      spawnAt(p) {
+        this.g.addOrb(p, 0.32).born = this.g.time();
+      }
+
+      onHit(t) {
+        const g = this.g;
+        const dt = g.time() - t.born;
+        g.stats.times.push(dt);
+        if (!this.atCenter) this.flicks.push(dt);
+        g.kill(t);
+        g.addScore(100 + Math.max(0, 1.2 - dt) * 125);
+        this.atCenter = !this.atCenter;
+        if (this.atCenter) this.spawnAt(this.center);
+        else {
+          let p;
+          do p = V(rand(-7.5, 7.5), rand(0.6, 6.2), -9.6);
+          while (p.distanceTo(this.center) < 2.8);
+          this.spawnAt(p);
+        }
+      }
+
+      summary() {
+        const rows = super.summary();
+        rows[4] = ['Avg flick time', fmtMs(avg(this.flicks))];
+        return rows;
+      }
+    }
+
+    // --- Tracking: an ADAD-strafing bot -------------------------------------------
+    class StrafeMode extends Mode {
+      static info = {
+        id: 'strafe', name: 'Strafe Check', tag: 'TRACKING', duration: 45, ref: 5000,
+        desc: 'A bot ADAD-strafes at mid range. Hold fire and stay glued to it. Head time counts double.',
+      };
+      layout = 'open';
+      continuous = true;
+
+      start() {
+        this.bot = this.g.addBot(V(0, 0, -12));
+        this.vx = 0;
+        this.want = 0;
+        this.dir = 1;
+        this.next = 0;
+        this.held = 0;
+        this.on = 0;
+        this.headOn = 0;
+      }
+
+      update(dt, t) {
+        const p = this.bot.root.position;
+        if (t >= this.next) {
+          if (Math.random() < 0.18) {
+            this.want = 0; // counter-strafe stop
+            this.next = t + rand(0.1, 0.3);
+          } else {
+            let dir = Math.random() < 0.7 ? -this.dir : this.dir;
+            if (p.x > 4) dir = -1;
+            if (p.x < -4) dir = 1;
+            this.dir = dir;
+            this.want = dir * rand(2.4, 5.4);
+            this.next = t + rand(0.22, 1.0);
+          }
+        }
+        if ((p.x > 5.5 && this.want > 0) || (p.x < -5.5 && this.want < 0)) this.want = -this.want;
+        const accel = 32 * dt;
+        this.vx += Math.max(-accel, Math.min(accel, this.want - this.vx));
+        p.x += this.vx * dt;
+        this.bot.faceOrigin();
+      }
+
+      track(dt, part) {
+        this.held += dt;
+        if (!part) return;
+        this.on += dt;
+        if (part === 'head') this.headOn += dt;
+        this.g.stats.score += (part === 'head' ? 200 : 100) * dt;
+        this.bot.flash(0.45);
+      }
+
+      accuracy() { return this.held ? this.on / this.held : NaN; }
+      subText() { return this.held ? '' : 'HOLD LEFT MOUSE TO FIRE'; }
+      rate() {
+        return clamp01(0.6 * clamp01(this.g.stats.score / this.info.ref) + 0.4 * clamp01(this.accuracy()));
+      }
+      summary() {
+        return [
+          ['Tracking accuracy', fmtPct(this.accuracy())],
+          ['Time on target', `${this.on.toFixed(1)} s`],
+          ['Time on head', `${this.headOn.toFixed(1)} s`],
+          ['Head ratio', fmtPct(this.on ? this.headOn / this.on : NaN)],
+          ['Trigger held', `${this.held.toFixed(1)} s`],
+          ['Run length', `${this.info.duration} s`],
+        ];
+      }
+      shareLine() { return `${fmtPct(this.accuracy())} tracking`; }
+    }
+
+    // --- Reflex: bots swing off cover ------------------------------------------------
+    // Bots walk at z = -15.2 behind two boxes (x = ±4, 3 m wide, front face z = -13.5).
+    // `edge` is the bot centre x where it first becomes visible from the player's eye.
+    const PEEK_SPOTS = [
+      { edge: 3.0, dir: -1 },
+      { edge: 5.8, dir: 1 },
+      { edge: -3.0, dir: 1 },
+      { edge: -5.8, dir: -1 },
+    ];
+    const DEATH_LINES = ['YOU DIED', 'TRADED? NO.', 'AIM FOR TEAM SAKE', 'TOO SLOW', 'HE WAS ONE TAP'];
+
+    class PeekMode extends Mode {
+      static info = {
+        id: 'peek', name: 'Hold the Angle', tag: 'REFLEX', count: 20, ref: 4400,
+        desc: 'Enemies swing off cover. One-tap the head before they shoot you. 20 peeks.',
+      };
+      layout = 'cover';
+
+      start() {
+        this.total = this.info.count;
+        this.n = 0;
+        this.phase = 'wait';
+        this.nextAt = this.g.time() + 1.2;
+        this.window = 0.9;
+        this.bot = null;
+        this.reacts = [];
+        this.headKills = 0;
+        this.doneAt = Infinity;
+      }
+
+      spawn(t) {
+        const s = pick(PEEK_SPOTS);
+        const startX = s.edge - s.dir * 0.45;
+        this.stopX = s.edge + s.dir * rand(0.5, 1.6);
+        this.speed = rand(4.5, 6.5);
+        this.visibleAt = t + 0.45 / this.speed;
+        this.bot = this.g.addBot(V(startX, 0, -15.2));
+        this.phase = 'peek';
+      }
+
+      resolve(t) {
+        this.bot = null;
+        this.phase = 'wait';
+        this.n++;
+        this.nextAt = t + rand(0.6, 1.6);
+        if (this.n >= this.total) this.doneAt = t + 0.7;
+      }
+
+      update(dt, t) {
+        if (this.phase === 'wait') {
+          if (this.n < this.total && t >= this.nextAt) this.spawn(t);
+          return;
+        }
+        const p = this.bot.root.position;
+        const step = this.speed * dt;
+        if (Math.abs(this.stopX - p.x) <= step) p.x = this.stopX;
+        else p.x += Math.sign(this.stopX - p.x) * step;
+        this.bot.faceOrigin();
+
+        if (t >= this.visibleAt + this.window) {
+          this.g.fx.burst(V(p.x, 1.3, p.z + 0.4), '#ffb347', 12, 2.5);
+          this.g.remove(this.bot);
+          this.g.hurt(pick(DEATH_LINES));
+          this.resolve(t);
+        }
+      }
+
+      onHit(target, part) {
+        if (target !== this.bot) return;
+        const g = this.g;
+        const t = g.time();
+        const dmg = target.damage(part);
+        if (target.alive) {
+          g.hitFx(part);
+          g.popup(`-${dmg}`, 'dmg');
+          return;
+        }
+        const react = Math.max(0, t - this.visibleAt);
+        this.reacts.push(react);
+        g.stats.times.push(react);
+        if (part === 'head') this.headKills++;
+        g.kill(target, { head: part === 'head' });
+        g.addScore(100 + Math.max(0, this.window - react) * 200 + (part === 'head' ? 50 : 0));
+        this.window = Math.max(0.42, this.window - 0.02);
+        this.resolve(t);
+      }
+
+      isOver(t) { return t >= this.doneAt; }
+      timerText() { return `${Math.min(this.n + 1, this.total)}/${this.total}`; }
+      subText() { return `K ${this.g.stats.kills}  ·  D ${this.g.stats.deaths}`; }
+      summary() {
+        const s = this.g.stats;
+        return [
+          ['Kills', `${s.kills} / ${this.total}`],
+          ['Deaths', `${s.deaths}`],
+          ['Avg reaction', fmtMs(avg(this.reacts))],
+          ['Fastest', fmtMs(this.reacts.length ? Math.min(...this.reacts) : NaN)],
+          ['Headshot kills', fmtPct(s.kills ? this.headKills / s.kills : NaN)],
+          ['Accuracy', fmtPct(this.accuracy())],
+        ];
+      }
+      shareLine() { return `${this.g.stats.kills}/${this.total} peeks, ${fmtMs(avg(this.reacts))} avg reaction`; }
+    }
+
+    // --- Multi-target: waves of five across the range -------------------------------
+    class ClutchMode extends Mode {
+      static info = {
+        id: 'clutch', name: 'Range Clutch', tag: 'MULTI', duration: 60, ref: 9000,
+        desc: 'Waves of five bots across the range. Head is one tap, body takes four. Clear the site.',
+      };
+      layout = 'open';
+
+      start() {
+        this.bots = [];
+        this.wave = 0;
+        this.headKills = 0;
+        this.nextWave = Infinity;
+        this.spawnWave();
+      }
+
+      spawnWave() {
+        this.wave++;
+        const placed = [];
+        const angle = (q) => Math.atan2(q.x, -q.z);
+        for (let i = 0; i < 5; i++) {
+          let p;
+          let tries = 0;
+          do {
+            p = V(rand(-11, 11), 0, -rand(9, 28));
+            tries++;
+          } while (tries < 50 && placed.some((q) => q.distanceTo(p) < 2.5 || Math.abs(angle(q) - angle(p)) < 0.07));
+          placed.push(p);
+          const b = this.g.addBot(p);
+          b.vx = Math.random() < 0.55 ? rand(1.6, 3.4) * (Math.random() < 0.5 ? -1 : 1) : 0;
+          b.minX = p.x - rand(0.8, 2);
+          b.maxX = p.x + rand(0.8, 2);
+          this.bots.push(b);
+        }
+        this.nextWave = Infinity;
+        this.lastKill = this.g.time();
+      }
+
+      update(dt, t) {
+        for (const b of this.bots) {
+          if (!b.vx) continue;
+          const p = b.root.position;
+          p.x += b.vx * dt;
+          if (p.x > b.maxX) { p.x = b.maxX; b.vx = -Math.abs(b.vx); }
+          if (p.x < b.minX) { p.x = b.minX; b.vx = Math.abs(b.vx); }
+          if (Math.random() < dt * 0.8) b.vx = -b.vx;
+          b.faceOrigin();
+        }
+        if (!this.bots.length && t >= this.nextWave) this.spawnWave();
+      }
+
+      onHit(target, part) {
+        const g = this.g;
+        const dmg = target.damage(part);
+        if (target.alive) {
+          g.hitFx(part);
+          g.popup(`-${dmg}`, 'dmg');
+          return;
+        }
+        const t = g.time();
+        g.stats.times.push(t - this.lastKill);
+        this.lastKill = t;
+        if (part === 'head') this.headKills++;
+        this.bots.splice(this.bots.indexOf(target), 1);
+        g.kill(target, { head: part === 'head' });
+        g.addScore(100 + (part === 'head' ? 50 : 0));
+        if (!this.bots.length) this.nextWave = t + 0.35;
+      }
+
+      subText() { return `WAVE ${this.wave}  ·  ${this.g.stats.kills} KILLS`; }
+      summary() {
+        const s = this.g.stats;
+        return [
+          ['Kills', `${s.kills}`],
+          ['Waves cleared', `${this.bots.length ? this.wave - 1 : this.wave}`],
+          ['Headshot kills', fmtPct(s.kills ? this.headKills / s.kills : NaN)],
+          ['Headshot hits', fmtPct(s.hits ? s.headHits / s.hits : NaN)],
+          ['Accuracy', fmtPct(this.accuracy())],
+          ['Avg time / kill', fmtMs(avg(s.times))],
+        ];
+      }
+      shareLine() { return `${this.g.stats.kills} kills, ${fmtPct(this.accuracy())} accuracy`; }
+    }
+
+    const MODES = [GridMode, MicroMode, SpiderMode, StrafeMode, PeekMode, ClutchMode];
+
+    // ===== main.js =====
+    // PAFTS: Please Aim For Team Sake. Game loop, input, state machine and UI.
+
+
+
+
+
+
+    const $ = (s) => document.querySelector(s);
+    const DEG = Math.PI / 180;
+    const EYE = 1.7;
+    const BEST_KEY = 'pafts.best.v1';
+    const fmtNum = (n) => Math.round(n).toLocaleString('en-US');
+
+    const settings = loadSettings();
+    const canvas = $('#view');
+    const ui = {
+      menu: $('#menu'),
+      settings: $('#settings'),
+      pause: $('#pause'),
+      results: $('#results'),
+      lock: $('#lockprompt'),
+      modeGrid: $('#mode-grid'),
+      sensChip: $('#sens-chip'),
+      score: $('#hud-score'),
+      timer: $('#hud-timer'),
+      acc: $('#hud-acc'),
+      sub: $('#hud-sub'),
+      modeName: $('#hud-mode'),
+      countdown: $('#countdown'),
+      fps: $('#fps'),
+      xh: $('#crosshair'),
+      xhPreview: $('#xh-preview'),
+      hitmarker: $('#hitmarker'),
+      popups: $('#popups'),
+      flash: $('#flash'),
+      toast: $('#toast'),
+      sensReadout: $('#sens-readout'),
+    };
+
+    // --- Three.js setup ---------------------------------------------------------------
+    // Graphics presets. Rendering at 1x (ignoring Windows display scaling) keeps
+    // frame rates high on laptops; antialiasing is fixed at startup, so changing it reloads.
+    const QUALITY = {
+      performance: { aa: false, scale: () => 1 },
+      balanced: { aa: true, scale: () => 1 },
+      high: { aa: true, scale: () => Math.min(window.devicePixelRatio || 1, 2) },
+    };
+    const quality = () => QUALITY[settings.quality] || QUALITY.balanced;
+    const bootAA = quality().aa;
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: bootAA, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(quality().scale());
+
+    function gpuName() {
+      const gl = renderer.getContext();
+      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      const raw = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+      // e.g. "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+      const parts = String(raw).split(', ');
+      const name = raw.startsWith('ANGLE (') && parts.length > 1 ? parts[1] : raw;
+      return name.replace(/ \(0x[0-9a-f]+\).*$/i, '').replace(/ (Direct3D|OpenGL|Vulkan|Metal).*$/i, '').trim();
+    }
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 200);
+    camera.rotation.order = 'YXZ';
+    camera.position.set(0, EYE, 0);
+
+    const world = buildWorld(scene, renderer);
+    const fx = new Effects(scene);
+    const audio = new Sfx();
+    audio.setVolume(settings.volume);
+
+    const orbMat = new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.05, emissiveIntensity: 0.55 });
+    const trimMat = new THREE.MeshStandardMaterial({ roughness: 0.3, emissiveIntensity: 1.6 });
+
+    // --- State -----------------------------------------------------------------------
+    let state = 'menu'; // menu | arming | countdown | playing | paused | results
+    let pausedFrom = 'playing';
+    let mode = null;
+    let currentId = null;
+    let yaw = 0;
+    let pitch = 0;
+    let mouseHeld = false;
+    let skipMove = false;
+    let tickAcc = 0;
+    let settingsReturn = ui.menu;
+    const targets = [];
+    const dying = [];
+    const MODE_MAP = Object.fromEntries(MODES.map((M) => [M.info.id, M]));
+
+    // Game clock that only runs while playing; read on demand so click timing is exact.
+    const clock = {
+      accum: 0,
+      seg: 0,
+      running: false,
+      start() { if (!this.running) { this.seg = performance.now(); this.running = true; } },
+      stop() { if (this.running) { this.accum += (performance.now() - this.seg) / 1000; this.running = false; } },
+      reset() { this.accum = 0; this.running = false; },
+      now() { return this.accum + (this.running ? (performance.now() - this.seg) / 1000 : 0); },
+    };
+
+    function setState(s) {
+      state = s;
+      document.body.dataset.state = s;
+    }
+
+    function show(screen) {
+      for (const s of [ui.menu, ui.settings, ui.pause, ui.results, ui.lock]) s.hidden = s !== screen;
+    }
+
+    // --- Feedback ---------------------------------------------------------------------
+    function restartAnim(el, cls) {
+      el.classList.remove('hit', 'kill', 'head', 'on', 'tick');
+      void el.offsetWidth;
+      el.classList.add(cls);
+    }
+
+    function marker(kind) {
+      restartAnim(ui.hitmarker, kind);
+    }
+
+    function popup(text, cls = '') {
+      const d = document.createElement('div');
+      d.className = `pop ${cls}`;
+      d.textContent = text;
+      d.style.setProperty('--dx', `${Math.round(Math.random() * 24 - 12)}px`);
+      ui.popups.appendChild(d);
+      d.addEventListener('animationend', () => d.remove());
+      while (ui.popups.children.length > 8) ui.popups.firstChild.remove();
+    }
+
+    let toastTimer = 0;
+    function toast(text) {
+      ui.toast.textContent = text;
+      ui.toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => ui.toast.classList.remove('show'), 2400);
+    }
+
+    // --- Game API used by modes --------------------------------------------------------
+    function detach(t) {
+      const i = targets.indexOf(t);
+      if (i >= 0) targets.splice(i, 1);
+    }
+
+    const tmpV = new THREE.Vector3();
+    const game = {
+      stats: null,
+      fx,
+      audio,
+      time: () => clock.now(),
+      popup,
+      addOrb(pos, radius) {
+        const o = new Orb(radius, orbMat);
+        o.root.position.copy(pos);
+        scene.add(o.root);
+        targets.push(o);
+        return o;
+      },
+      addBot(pos) {
+        const b = new Bot(trimMat);
+        b.root.position.copy(pos);
+        b.faceOrigin();
+        scene.add(b.root);
+        targets.push(b);
+        return b;
+      },
+      remove(t) {
+        detach(t);
+        scene.remove(t.root);
+        t.dispose?.();
+      },
+      kill(t, { head = false } = {}) {
+        detach(t);
+        this.stats.kills++;
+        if (t.kind === 'bot') {
+          fx.burst(tmpV.copy(t.root.position).setY(head ? 1.7 : 1.15), settings.targetColor, 22, 3.5);
+          t.die();
+          dying.push(t);
+        } else {
+          t.alive = false;
+          fx.burst(t.root.position, settings.targetColor, 16, 3);
+          scene.remove(t.root);
+        }
+        if (head) {
+          audio.head();
+          marker('head');
+          popup('HEADSHOT', 'head');
+        } else if (t.kind === 'orb') {
+          audio.pop();
+          marker('hit');
+        } else {
+          audio.kill();
+          marker('kill');
+        }
+      },
+      hitFx(part) {
+        audio.hit(part === 'head');
+        marker(part === 'head' ? 'head' : 'hit');
+      },
+      addScore(n) {
+        this.stats.score += n;
+        popup(`+${Math.round(n)}`);
+      },
+      hurt(line) {
+        this.stats.deaths++;
+        audio.hurt();
+        restartAnim(ui.flash, 'on');
+        popup(line, 'bad');
+      },
+    };
+
+    function clearTargets() {
+      for (const t of [...targets, ...dying]) {
+        scene.remove(t.root);
+        t.dispose?.();
+      }
+      targets.length = 0;
+      dying.length = 0;
+    }
+
+    // --- Aiming and shooting ----------------------------------------------------------
+    const raycaster = new THREE.Raycaster();
+    const NDC = new THREE.Vector2(0, 0);
+
+    function applyView() {
+      camera.rotation.set(pitch, yaw, 0);
+    }
+
+    function castCenter() {
+      camera.updateMatrixWorld();
+      // Targets spawned or moved since the last render have stale matrices; refresh them.
+      for (const t of targets) t.root.updateMatrixWorld();
+      raycaster.setFromCamera(NDC, camera);
+      const th = targets.length ? raycaster.intersectObjects(targets.map((t) => t.root), true)[0] : undefined;
+      const eh = raycaster.intersectObjects(world.getSolids(), false)[0];
+      if (th && (!eh || th.distance <= eh.distance)) {
+        let o = th.object;
+        while (o && !o.userData.target) o = o.parent;
+        return { target: o.userData.target, part: th.object.userData.part || 'body', hit: th };
+      }
+      return { env: eh };
+    }
+
+    function shoot() {
+      const st = game.stats;
+      st.shots++;
+      audio.shot();
+      const r = castCenter();
+      if (r.target) {
+        st.hits++;
+        st.streak++;
+        st.bestStreak = Math.max(st.bestStreak, st.streak);
+        if (r.part === 'head') st.headHits++;
+        mode.onHit(r.target, r.part, r.hit);
+      } else {
+        st.misses++;
+        st.streak = 0;
+        if (r.env?.face) {
+          const n = r.env.face.normal.clone().transformDirection(r.env.object.matrixWorld);
+          fx.impact(r.env.point, n);
+        }
+        mode.onMiss();
+      }
+    }
+
+    // --- Pointer lock ------------------------------------------------------------------
+    const isLocked = () => document.pointerLockElement === canvas;
+
+    function lockPointer() {
+      audio.unlock();
+      let p;
+      try {
+        p = settings.rawInput ? canvas.requestPointerLock({ unadjustedMovement: true }) : canvas.requestPointerLock();
+      } catch {
+        try { p = canvas.requestPointerLock(); } catch { /* handled by pointerlockerror */ }
+      }
+      if (p && typeof p.catch === 'function') {
+        p.catch((err) => {
+          if (settings.rawInput && err?.name === 'NotSupportedError') {
+            toast('Raw input is not supported in this browser, using OS mouse input.');
+            canvas.requestPointerLock()?.catch?.(() => toast('Click again to lock the mouse.'));
+          } else {
+            toast('Click again to lock the mouse.');
+          }
+        });
+      }
+    }
+
+    document.addEventListener('pointerlockerror', () => toast('Click again to lock the mouse.'));
+
+    document.addEventListener('pointerlockchange', () => {
+      if (isLocked()) {
+        skipMove = true; // some browsers send one bogus jump right after locking
+        if (state === 'arming') {
+          show(null);
+          startCountdown();
+        } else if (state === 'paused') {
+          show(null);
+          if (pausedFrom === 'countdown') startCountdown();
+          else {
+            setState('playing');
+            clock.start();
+          }
+        }
+      } else {
+        mouseHeld = false;
+        if (state === 'playing' || state === 'countdown') pause();
+      }
+    });
+
+    document.addEventListener('mousemove', (e) => {
+      if (!isLocked()) return;
+      if (skipMove) { skipMove = false; return; }
+      if (state !== 'playing' && state !== 'countdown') return;
+      const k = degPerCount(settings) * DEG;
+      yaw -= e.movementX * k;
+      pitch -= e.movementY * k;
+      const lim = 89 * DEG;
+      pitch = Math.max(-lim, Math.min(lim, pitch));
+      applyView();
+    });
+
+    document.addEventListener('mousedown', (e) => {
+      if (!isLocked() || e.button !== 0) return;
+      mouseHeld = true;
+      if (state === 'playing' && !mode.continuous) shoot();
+    });
+    document.addEventListener('mouseup', (e) => { if (e.button === 0) mouseHeld = false; });
+    document.addEventListener('contextmenu', (e) => { if (isLocked()) e.preventDefault(); });
+
+    // --- Run flow ----------------------------------------------------------------------
+    function prepareRun(id) {
+      clearTargets();
+      currentId = id;
+      const M = MODE_MAP[id];
+      mode = new M(game);
+      world.setLayout(mode.layout);
+      game.stats = {
+        shots: 0, hits: 0, misses: 0, headHits: 0, kills: 0, deaths: 0,
+        score: 0, streak: 0, bestStreak: 0, times: [],
+      };
+      clock.reset();
+      yaw = 0;
+      pitch = 0;
+      applyView();
+      mouseHeld = false;
+      tickAcc = 0;
+      ui.modeName.textContent = M.info.name;
+      ui.countdown.hidden = true;
+      updateHud();
+    }
+
+    function launch(id) {
+      audio.unlock();
+      prepareRun(id);
+      if (isLocked()) {
+        show(null);
+        startCountdown();
+      } else {
+        setState('arming');
+        show(ui.lock);
+        lockPointer();
+      }
+    }
+
+    let cdEnd = 0;
+    let cdShown = 0;
+    function startCountdown() {
+      setState('countdown');
+      cdEnd = performance.now() + 2400;
+      cdShown = 0;
+    }
+
+    function tickCountdown() {
+      const rem = (cdEnd - performance.now()) / 1000;
+      const n = Math.ceil(rem / 0.8);
+      if (n !== cdShown && n > 0) {
+        cdShown = n;
+        ui.countdown.hidden = false;
+        ui.countdown.textContent = n;
+        restartAnim(ui.countdown, 'tick');
+        audio.beep(false);
+      }
+      if (rem <= 0) {
+        ui.countdown.hidden = true;
+        audio.beep(true);
+        beginPlay();
+      }
+    }
+
+    function beginPlay() {
+      clock.reset();
+      clock.start();
+      mode.start();
+      setState('playing');
+    }
+
+    function pause() {
+      pausedFrom = state;
+      clock.stop();
+      mouseHeld = false;
+      ui.countdown.hidden = true;
+      setState('paused');
+      show(ui.pause);
+    }
+
+    function loadBests() {
+      try { return JSON.parse(localStorage.getItem(BEST_KEY) || '{}'); } catch { return {}; }
+    }
+    function saveBests(b) {
+      try { localStorage.setItem(BEST_KEY, JSON.stringify(b)); } catch { /* ignore */ }
+    }
+
+    let lastShare = '';
+    function finish() {
+      clock.stop();
+      setState('results');
+      mouseHeld = false;
+      const info = mode.info;
+      const st = game.stats;
+      const score = Math.round(st.score);
+      const rating = mode.rate();
+      const tier = tierFor(rating);
+
+      const bests = loadBests();
+      const prev = bests[info.id];
+      const isPB = score > 0 && (!prev || score > prev.score);
+      bests[info.id] = {
+        score: isPB ? score : prev?.score ?? 0,
+        at: isPB ? Date.now() : prev?.at ?? null,
+        runs: (prev?.runs ?? 0) + 1,
+      };
+      saveBests(bests);
+
+      $('#res-mode').textContent = info.name.toUpperCase();
+      $('#res-score').textContent = fmtNum(score);
+      $('#res-pb').hidden = !isPB;
+      $('#res-tier').textContent = tier.name;
+      $('#res-tier').dataset.tier = tier.index;
+      $('#res-quip').textContent = tier.quip;
+      $('#res-rating').style.setProperty('--w', `${Math.round(rating * 100)}%`);
+      $('#res-stats').innerHTML = mode.summary()
+        .map(([k, v]) => `<div><div class="k">${k}</div><div class="v">${v}</div></div>`)
+        .join('');
+      const best = bests[info.id];
+      $('#res-best').textContent = isPB
+        ? `Run #${best.runs}. Previous best: ${prev ? fmtNum(prev.score) : 'none'}`
+        : `Run #${best.runs}. Personal best: ${fmtNum(best.score)}`;
+      lastShare = `PAFTS · ${info.name}: ${fmtNum(score)} pts, ${mode.shareLine()}. Rank: ${tier.name}. Please aim for team sake.`;
+
+      clearTargets();
+      if (isLocked()) document.exitPointerLock();
+      show(ui.results);
+    }
+
+    function toMenu() {
+      clearTargets();
+      mode = null;
+      setState('menu');
+      if (isLocked()) document.exitPointerLock();
+      world.setLayout('board');
+      decorate();
+      buildMenu();
+      show(ui.menu);
+    }
+
+    function decorate() {
+      for (const [x, y] of [[-2, 2.6], [2, 4.6], [0, 0.6]]) game.addOrb(new THREE.Vector3(x, y, -9.6), 0.42);
+    }
+
+    // --- HUD -----------------------------------------------------------------------------
+    const hudCache = {};
+    function setText(el, key, value) {
+      if (hudCache[key] !== value) {
+        hudCache[key] = value;
+        el.textContent = value;
+      }
+    }
+
+    function updateHud() {
+      if (!mode || !game.stats) return;
+      const t = clock.now();
+      setText(ui.score, 'score', fmtNum(game.stats.score));
+      setText(ui.timer, 'timer', state === 'playing' || state === 'paused' ? mode.timerText(t) : mode.timerText(0));
+      setText(ui.acc, 'acc', fmtPct(mode.accuracy()));
+      setText(ui.sub, 'sub', state === 'playing' ? mode.subText() : '');
+    }
+
+    // --- Main loop -----------------------------------------------------------------------
+    let last = performance.now();
+    let fpsFrames = 0;
+    let fpsTime = 0;
+
+    function frame(now) {
+      requestAnimationFrame(frame);
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+
+      if (state === 'countdown') tickCountdown();
+
+      if (state === 'playing') {
+        const t = clock.now();
+        if (mode.continuous) {
+          if (mouseHeld) {
+            const r = castCenter();
+            const part = r.target ? r.part : null;
+            mode.track(dt, part);
+            tickAcc += dt;
+            if (tickAcc >= 1 / 11) {
+              tickAcc = 0;
+              audio.tick(!!part, part === 'head');
+              if (part) marker(part === 'head' ? 'head' : 'hit');
+            }
+          } else {
+            tickAcc = 1 / 11;
+          }
+        }
+        mode.update(dt, t);
+        if (mode.isOver(t)) finish();
+      }
+
+      for (const t of targets) t.update(dt);
+      for (let i = dying.length - 1; i >= 0; i--) {
+        if (dying[i].update(dt)) {
+          scene.remove(dying[i].root);
+          dying[i].dispose();
+          dying.splice(i, 1);
+        }
+      }
+      fx.update(dt);
+
+      if (state === 'menu' || state === 'results') {
+        yaw = Math.sin(now * 0.00011) * 0.32;
+        pitch = Math.sin(now * 0.00017) * 0.04 - 0.02;
+        applyView();
+      }
+
+      renderer.render(scene, camera);
+      updateHud();
+
+      if (settings.showFps) {
+        fpsFrames++;
+        fpsTime += now - (frame.prev ?? now);
+        if (fpsTime >= 500) {
+          ui.fps.textContent = `${Math.round((fpsFrames * 1000) / fpsTime)} FPS`;
+          fpsFrames = 0;
+          fpsTime = 0;
+        }
+      }
+      frame.prev = now;
+    }
+
+    // --- Layout --------------------------------------------------------------------------
+    function applyFov() {
+      const aspect = window.innerWidth / window.innerHeight;
+      const h = settings.fov * DEG;
+      camera.fov = (2 * Math.atan(Math.tan(h / 2) / aspect)) / DEG;
+      camera.aspect = aspect;
+      camera.updateProjectionMatrix();
+    }
+
+    function positionCrosshair() {
+      const dpr = window.devicePixelRatio || 1;
+      const mid = Number(ui.xh.dataset.mid);
+      ui.xh.style.left = `${Math.round((window.innerWidth * dpr) / 2 - mid) / dpr}px`;
+      ui.xh.style.top = `${Math.round((window.innerHeight * dpr) / 2 - mid) / dpr}px`;
+    }
+
+    function renderCrosshair() {
+      drawCrosshair(ui.xh, settings.ch);
+      positionCrosshair();
+      drawCrosshair(ui.xhPreview, settings.ch, 120);
+    }
+
+    function onResize() {
+      renderer.setPixelRatio(quality().scale());
+      renderer.setSize(window.innerWidth, window.innerHeight, false);
+      applyFov();
+      renderCrosshair();
+    }
+    window.addEventListener('resize', onResize);
+
+    // --- Settings UI -----------------------------------------------------------------------
+    const getPath = (o, p) => p.split('.').reduce((a, k) => a[k], o);
+    function setPath(o, p, v) {
+      const ks = p.split('.');
+      const lastKey = ks.pop();
+      ks.reduce((a, k) => a[k], o)[lastKey] = v;
+    }
+
+    function fmtOut(key, v) {
+      if (key === 'fov') return `${v}°`;
+      if (key === 'volume' || key.endsWith('pacity')) return `${Math.round(v * 100)}%`;
+      return `${v}`;
+    }
+
+    function syncForm() {
+      for (const el of ui.settings.querySelectorAll('[data-key]')) {
+        const v = getPath(settings, el.dataset.key);
+        if (el.type === 'checkbox') el.checked = v;
+        else el.value = v;
+      }
+      for (const out of ui.settings.querySelectorAll('[data-out]')) {
+        out.textContent = fmtOut(out.dataset.out, getPath(settings, out.dataset.out));
+      }
+    }
+
+    function applySettings() {
+      applyFov();
+      audio.setVolume(settings.volume);
+      renderCrosshair();
+      for (const m of [orbMat, trimMat]) {
+        m.color.set(settings.targetColor);
+        m.emissive.set(settings.targetColor);
+      }
+      ui.fps.hidden = !settings.showFps;
+      const gpu = gpuName();
+      const integrated = /Intel|Radeon\(TM\) Graphics|Radeon Graphics|Vega|UHD|Iris/i.test(gpu);
+      document.querySelector('#gpu-note').textContent = integrated
+        ? `Running on ${gpu} (integrated graphics). If your PC also has a dedicated GPU, set your browser to "High performance" in Windows Settings > System > Display > Graphics, then restart the browser.`
+        : `Running on ${gpu}.`;
+
+      const prof = PROFILES[settings.profile];
+      const cm = cmPer360(settings);
+      const dpc = degPerCount(settings);
+      const equivalents = Object.entries(PROFILES)
+        .filter(([k]) => k !== settings.profile && k !== 'custom')
+        .map(([, p]) => `${p.short} ${+(dpc / p.yaw).toFixed(3)}`)
+        .join('  ·  ');
+      ui.sensReadout.innerHTML = `
+        <div class="big">${cm.toFixed(1)} cm / 360°</div>
+        <div>${(cm / 2.54).toFixed(1)} in / 360° · ${dpc.toFixed(4)}° per count</div>
+        <div class="eq">Same feel as: ${equivalents}</div>`;
+      ui.sensChip.textContent = `${prof.short} ${settings.sens} · ${settings.dpi} DPI · ${cm.toFixed(1)} cm/360`;
+    }
+
+    function bindSettings() {
+      const sel = ui.settings.querySelector('[data-key="profile"]');
+      sel.innerHTML = Object.entries(PROFILES)
+        .map(([k, p]) => `<option value="${k}">${p.label}</option>`)
+        .join('');
+
+      ui.settings.addEventListener('input', (e) => {
+        const el = e.target;
+        const key = el.dataset?.key;
+        if (!key) return;
+        let v;
+        if (el.type === 'checkbox') v = el.checked;
+        else if (el.type === 'range' || el.type === 'number') {
+          v = parseFloat(el.value);
+          if (!Number.isFinite(v) || v <= 0 && (key === 'sens' || key === 'dpi')) return;
+        } else v = el.value;
+
+        if (key === 'profile') {
+          // Keep the same physical sensitivity when switching which game the number is from.
+          const ratio = PROFILES[settings.profile].yaw / PROFILES[v].yaw;
+          settings.sens = +(settings.sens * ratio).toPrecision(4);
+          toast(`Converted to ${PROFILES[v].label}: ${settings.sens}`);
+        }
+        setPath(settings, key, v);
+        saveSettings(settings);
+        if (key === 'quality') {
+          if (quality().aa !== bootAA) {
+            location.reload();
+            return;
+          }
+          onResize();
+        }
+        syncForm();
+        applySettings();
+      });
+
+      $('#btn-reset').addEventListener('click', () => {
+        Object.assign(settings, structuredClone(DEFAULTS));
+        saveSettings(settings);
+        syncForm();
+        applySettings();
+        toast('Settings reset to defaults.');
+      });
+      $('#btn-settings-done').addEventListener('click', closeSettings);
+    }
+
+    function openSettings(from) {
+      audio.ui();
+      settingsReturn = from;
+      syncForm();
+      show(ui.settings);
+    }
+
+    function closeSettings() {
+      audio.ui();
+      show(settingsReturn);
+    }
+
+    // --- Menu -------------------------------------------------------------------------------
+    function buildMenu() {
+      const bests = loadBests();
+      ui.modeGrid.innerHTML = '';
+      MODES.forEach((M, i) => {
+        const info = M.info;
+        const best = bests[info.id];
+        const b = document.createElement('button');
+        b.className = 'mode-card';
+        b.style.setProperty('--i', i);
+        b.innerHTML = `
+          <span class="tag tag-${info.tag.toLowerCase()}">${info.tag}</span>
+          <h3>${info.name}</h3>
+          <p>${info.desc}</p>
+          <div class="card-foot">
+            <span>${info.duration ? `${info.duration} sec` : `${info.count} peeks`}</span>
+            <span class="pb">${best?.score ? `PB ${fmtNum(best.score)}` : 'No runs yet'}</span>
+          </div>`;
+        b.addEventListener('click', () => launch(info.id));
+        ui.modeGrid.appendChild(b);
+      });
+    }
+
+    // --- Buttons and keys --------------------------------------------------------------------
+    $('#btn-settings').addEventListener('click', () => openSettings(ui.menu));
+    $('#btn-resume').addEventListener('click', () => lockPointer());
+    $('#btn-restart').addEventListener('click', () => launch(currentId));
+    $('#btn-pause-settings').addEventListener('click', () => openSettings(ui.pause));
+    $('#btn-quit').addEventListener('click', toMenu);
+    $('#btn-retry').addEventListener('click', () => launch(currentId));
+    $('#btn-menu').addEventListener('click', toMenu);
+    $('#btn-copy').addEventListener('click', () => {
+      const text = `${lastShare} ${location.href.split('?')[0]}`;
+      navigator.clipboard?.writeText(text).then(
+        () => toast('Result copied. Paste it in team chat.'),
+        () => toast('Could not copy to clipboard.'),
+      );
+    });
+    ui.lock.addEventListener('click', () => lockPointer());
+
+    window.addEventListener('keydown', (e) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+      if (!ui.settings.hidden) {
+        if (e.code === 'Escape') closeSettings();
+        return;
+      }
+      if (e.code === 'KeyR' && currentId && ['playing', 'countdown', 'paused', 'results', 'arming'].includes(state)) {
+        e.preventDefault();
+        launch(currentId);
+      } else if (e.code === 'Enter' && state === 'results') {
+        launch(currentId);
+      } else if (e.code === 'Escape' && (state === 'results' || state === 'arming')) {
+        toMenu();
+      }
+    });
+
+    document.addEventListener('pointerdown', () => audio.unlock(), { once: true });
+
+    // --- Boot -------------------------------------------------------------------------------
+    if (window.matchMedia('(pointer: coarse)').matches && !window.matchMedia('(pointer: fine)').matches) {
+      $('#touch-note').hidden = false;
+    }
+
+    bindSettings();
+    syncForm();
+    onResize();
+    applySettings();
+    setState('menu');
+    world.setLayout('board');
+    decorate();
+    buildMenu();
+    show(ui.menu);
+    requestAnimationFrame(frame);
+
+    // Test hook: open with ?debug to drive a run without pointer lock.
+    if (new URLSearchParams(location.search).has('debug')) {
+      window.pafts = {
+        start(id) { prepareRun(id); show(null); beginPlay(); },
+        aimAt(x, y, z) {
+          const d = new THREE.Vector3(x, y, z).sub(camera.position);
+          yaw = Math.atan2(-d.x, -d.z);
+          pitch = Math.atan2(d.y, Math.hypot(d.x, d.z));
+          applyView();
+        },
+        shoot,
+        finish,
+        setHeld(v) { mouseHeld = v; },
+        get state() { return state; },
+        get stats() { return game.stats; },
+        get targets() { return targets; },
+      };
+    }
+
+  </script>
+</body>
+</html>
